@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as SalonRouteImport } from './routes/salon'
 import { Route as SalonProfileRouteImport } from './routes/salon-profile'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SalonRoute = SalonRouteImport.update({
@@ -31,30 +37,34 @@ const SalonProfileRoute = SalonProfileRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/salon': typeof SalonRoute
   '/salon-profile': typeof SalonProfileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/salon': typeof SalonRoute
   '/salon-profile': typeof SalonProfileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/salon': typeof SalonRoute
   '/salon-profile': typeof SalonProfileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/salon' | '/salon-profile'
+  fullPaths: '/' | '/login' | '/salon' | '/salon-profile'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/salon' | '/salon-profile'
-  id: '__root__' | '/' | '/salon' | '/salon-profile'
+  to: '/' | '/login' | '/salon' | '/salon-profile'
+  id: '__root__' | '/' | '/login' | '/salon' | '/salon-profile'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LoginRoute: typeof LoginRoute
   SalonRoute: typeof SalonRoute
   SalonProfileRoute: typeof SalonProfileRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/salon': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LoginRoute: LoginRoute,
   SalonRoute: SalonRoute,
   SalonProfileRoute: SalonProfileRoute,
 }
