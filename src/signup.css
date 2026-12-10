@@ -237,6 +237,11 @@
   font-weight: 400 !important;
 }
 
+.signup-shell .terms-check .ui-label a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .signup-shell .ui-button {
   width: 100%;
   height: 44px;

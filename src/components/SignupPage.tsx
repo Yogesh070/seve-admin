@@ -1,53 +1,64 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 
+import { register } from '../lib/account-api'
+import { createDraftProfile } from '../lib/profile-api'
 import { Button, Checkbox, Field, Input, Label } from './signup-ui'
 import '../signup.css'
 
 export function SignupPage() {
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [salonName, setSalonName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [accepted, setAccepted] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<{
+    type: 'success' | 'error'
+    text: string
+  } | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setStatus('')
+    setStatus(null)
 
     if (!accepted) {
-      setStatus('Please accept the Terms of Service and Privacy Policy.')
+      setStatus({
+        type: 'error',
+        text: 'Please accept the Terms of Service and Privacy Policy.',
+      })
       return
     }
     if (password.length < 8) {
-      setStatus('Password must be at least 8 characters.')
+      setStatus({
+        type: 'error',
+        text: 'Password must be at least 8 characters.',
+      })
       return
     }
 
     setSubmitting(true)
     try {
-      const response = await fetch('/api/v1/accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          email,
-          password,
-        }),
-      })
-
-      const data = await response.json()
-      if (!response.ok) {
-        throw new Error(data.error?.message || 'We could not create your account.')
+      const session = await register({ name, salonName, email, password })
+      try {
+        createDraftProfile({
+          email: session.email,
+          salonName: session.salonName,
+        })
+      } catch {
+        // The profile screen can rebuild a draft from the session.
       }
-
-      if (data.token) localStorage.setItem('seve_token', data.token)
-      setStatus('Your salon account has been created.')
+      await navigate({ to: '/salon-profile', replace: true })
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'We could not create your account.')
-    } finally {
+      setStatus({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'We could not create your account.',
+      })
       setSubmitting(false)
     }
   }
@@ -84,9 +95,15 @@ export function SignupPage() {
             </p>
 
             <ol className="onboarding-list">
-              <li><span>01</span> Build your salon profile</li>
-              <li><span>02</span> Add services and invite your team</li>
-              <li><span>03</span> Open your calendar for bookings</li>
+              <li>
+                <span>01</span> Build your salon profile
+              </li>
+              <li>
+                <span>02</span> Add services and invite your team
+              </li>
+              <li>
+                <span>03</span> Open your calendar for bookings
+              </li>
             </ol>
           </div>
         </section>
@@ -94,7 +111,9 @@ export function SignupPage() {
         <section className="signup-panel">
           <form className="signup-card" onSubmit={handleSubmit}>
             <h2>Create your salon account</h2>
-            <p className="form-intro">Start with the basics. Set up your profile next.</p>
+            <p className="form-intro">
+              Start with the basics. Set up your profile next.
+            </p>
 
             <Field>
               <Label htmlFor="full-name">Your full name</Label>
@@ -151,23 +170,40 @@ export function SignupPage() {
                 id="terms"
                 type="checkbox"
                 checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
+                onChange={(event) => {
+                  setAccepted(event.target.checked)
+                  setStatus(null)
+                }}
               />
-              <Label htmlFor="terms">I agree to the Terms of Service and Privacy Policy.</Label>
+              <Label htmlFor="terms">
+                I agree to the <a href="/terms">Terms of Service</a> and{' '}
+                <a href="/privacy">Privacy Policy</a>.
+              </Label>
             </Field>
 
             {status && (
-              <p className={status.includes('created') ? 'form-status success' : 'form-status'}>
-                {status}
+              <p
+                className={
+                  status.type === 'success'
+                    ? 'form-status success'
+                    : 'form-status'
+                }
+              >
+                {status.text}
               </p>
             )}
 
-            <Button type="submit" disabled={submitting} className="signup-submit">
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="signup-submit"
+            >
               {submitting ? 'Creating account...' : 'Create account'}
             </Button>
 
             <p className="next-step">
-              Next: Salon profile <b>→</b> Services <b>→</b> Team <b>→</b> Calendar
+              Next: Salon profile <b>→</b> Services <b>→</b> Team <b>→</b>{' '}
+              Calendar
             </p>
           </form>
         </section>

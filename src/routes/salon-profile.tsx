@@ -1,62 +1,75 @@
-import { useEffect, useRef, useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent } from "@/components/ui/card"
+import { useEffect, useRef, useState } from 'react'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import {
-  getProfile,
-  saveProfile,
-  publishProfile,
-  type SalonProfile as Profile,
-} from "@/lib/profile-api"
-import { HoursDialog } from "@/components/hours-dialog"
-import { SalonPreviewDialog } from "@/components/salon-preview-dialog"
+  getSession,
+  logout,
+  rememberSalonName,
+  takeWelcome,
+} from '@/lib/account-api'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
+import { getProfile, publishProfile, saveProfile } from '@/lib/profile-api'
+import type { SalonProfile as Profile } from '@/lib/profile-api'
+import { HoursDialog } from '@/components/hours-dialog'
+import { SalonPreviewDialog } from '@/components/salon-preview-dialog'
 
-export const Route = createFileRoute("/salon-profile")({
+export const Route = createFileRoute('/salon-profile')({
+  beforeLoad: () => {
+    if (!getSession()) throw redirect({ to: '/login' })
+  },
   component: SalonProfile,
 })
 
-const nav = ["Calendar", "Salon profile", "Services", "Staff"]
-const settings = ["Booking settings", "Account & billing"]
+const nav = ['Calendar', 'Salon profile', 'Services', 'Staff']
+const settings = ['Booking settings', 'Account & billing']
 
 const outlineBtn =
-  "w-full border-primary bg-transparent text-primary hover:bg-primary/10"
+  'w-full border-primary bg-transparent text-primary hover:bg-primary/10'
 
 const MAX_PHOTO_MB = 5
 
-type FieldKey = "name" | "address" | "email" | "phone" | "about"
+type FieldKey = 'name' | 'address' | 'email' | 'phone' | 'about'
 type Errors = Partial<Record<FieldKey, string>>
 
 function validate(f: Profile): Errors {
   const e: Errors = {}
-  if (!f.name.trim()) e.name = "Salon name is required."
-  if (!f.address.trim()) e.address = "Address is required."
-  if (!f.email.trim()) e.email = "Email is required."
+  if (!f.name.trim()) e.name = 'Salon name is required.'
+  if (!f.address.trim()) e.address = 'Address is required.'
+  if (!f.email.trim()) e.email = 'Email is required.'
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))
-    e.email = "Enter a valid email address."
-  const digits = f.phone.replace(/\D/g, "")
-  if (!f.phone.trim()) e.phone = "Phone number is required."
-  else if (!/^[+\d\s()-]+$/.test(f.phone) || digits.length < 7 || digits.length > 15)
-    e.phone = "Enter a valid phone number."
-  if (f.about.length > 500) e.about = "Keep it under 500 characters."
+    e.email = 'Enter a valid email address.'
+  const digits = f.phone.replace(/\D/g, '')
+  if (!f.phone.trim()) e.phone = 'Phone number is required.'
+  else if (
+    !/^[+\d\s()-]+$/.test(f.phone) ||
+    digits.length < 7 ||
+    digits.length > 15
+  )
+    e.phone = 'Enter a valid phone number.'
+  if (f.about.length > 500) e.about = 'Keep it under 500 characters.'
   return e
 }
 
 function NavItem({
   children,
   active,
+  onClick,
 }: {
   children: React.ReactNode
   active?: boolean
+  onClick?: () => void
 }) {
   return (
     <button
+      type="button"
+      onClick={onClick}
       className={`w-full text-left rounded-lg px-3 py-2 text-sm transition-colors border-l-4 ${
         active
-          ? "bg-secondary text-primary font-semibold border-gold"
-          : "text-white/85 hover:bg-white/10 border-transparent"
+          ? 'bg-secondary text-primary font-semibold border-gold'
+          : 'text-white/85 hover:bg-white/10 border-transparent'
       }`}
     >
       {children}
@@ -70,14 +83,31 @@ function FieldError({ text }: { text?: string }) {
 }
 
 function Skeleton({ className }: { className: string }) {
-  return <div className={`animate-pulse rounded-lg bg-secondary/60 ${className}`} />
+  return (
+    <div className={`animate-pulse rounded-lg bg-secondary/60 ${className}`} />
+  )
 }
 
 function formatHours(d: { open: string; close: string; closed: boolean }) {
-  return d.closed ? "Closed" : `${d.open}–${d.close}`
+  return d.closed ? 'Closed' : `${d.open}–${d.close}`
+}
+
+function isPngOrJpg(file: File) {
+  const type = file.type.toLowerCase()
+  const name = file.name.toLowerCase()
+  return (
+    type === 'image/png' ||
+    type === 'image/jpeg' ||
+    type === 'image/jpg' ||
+    name.endsWith('.png') ||
+    name.endsWith('.jpg') ||
+    name.endsWith('.jpeg')
+  )
 }
 
 function SalonProfile() {
+  const navigate = useNavigate()
+  const session = getSession()
   const [saved, setSaved] = useState<Profile | null>(null)
   const [form, setForm] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -85,12 +115,12 @@ function SalonProfile() {
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
-  const [photoError, setPhotoError] = useState("")
+  const [photoError, setPhotoError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [hoursOpen, setHoursOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [notice, setNotice] = useState<{
-    type: "success" | "error"
+    type: 'success' | 'error'
     text: string
   } | null>(null)
 
@@ -109,6 +139,12 @@ function SalonProfile() {
   }
 
   useEffect(() => {
+    if (takeWelcome()) {
+      setNotice({
+        type: 'success',
+        text: 'Your salon account has been created. Review your profile, then publish it.',
+      })
+    }
     load()
   }, [])
 
@@ -120,41 +156,44 @@ function SalonProfile() {
 
   function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    e.target.value = ""
+    e.target.value = ''
     if (!file) return
-    if (!file.type.startsWith("image/")) {
-      setPhotoError("Please choose an image file (PNG or JPG).")
+    if (!isPngOrJpg(file)) {
+      setPhotoError('Please choose an image file (PNG or JPG).')
       return
     }
     if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
       setPhotoError(`Image is too large. Maximum size is ${MAX_PHOTO_MB} MB.`)
       return
     }
-    setPhotoError("")
+    setPhotoError('')
     const reader = new FileReader()
     reader.onload = () => {
       setForm((f) => (f ? { ...f, coverPhoto: reader.result as string } : f))
       setNotice(null)
     }
-    reader.onerror = () => setPhotoError("Could not read that image. Try another.")
+    reader.onerror = () =>
+      setPhotoError('Could not read that image. Try another.')
     reader.readAsDataURL(file)
   }
 
   function removePhoto() {
     setForm((f) => (f ? { ...f, coverPhoto: null } : f))
-    setPhotoError("")
+    setPhotoError('')
     setNotice(null)
   }
 
   const dirty =
-    form !== null && saved !== null && JSON.stringify(form) !== JSON.stringify(saved)
+    form !== null &&
+    saved !== null &&
+    JSON.stringify(form) !== JSON.stringify(saved)
 
   async function handleSave() {
     if (!form) return
     const errs = validate(form)
     setErrors(errs)
     if (Object.keys(errs).length > 0) {
-      setNotice({ type: "error", text: "Please fix the highlighted fields." })
+      setNotice({ type: 'error', text: 'Please fix the highlighted fields.' })
       return
     }
     setSaving(true)
@@ -163,33 +202,62 @@ function SalonProfile() {
       const p = await saveProfile(form)
       setSaved(p)
       setForm(p)
+      rememberSalonName(p.name)
       setNotice({
-        type: "success",
-        text: "Saved as a draft. Publish to make it visible to customers.",
+        type: 'success',
+        text: 'Saved as a draft. Publish to make it visible to customers.',
       })
-    } catch {
-      setNotice({ type: "error", text: "Could not save. Please try again." })
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not save. Please try again.',
+      })
     } finally {
       setSaving(false)
     }
   }
 
   async function handlePublish() {
+    if (!saved || dirty) {
+      setNotice({ type: 'error', text: 'Save your changes before publishing.' })
+      return
+    }
+    const errs = validate(saved)
+    setErrors(errs)
+    if (Object.keys(errs).length > 0) {
+      setNotice({ type: 'error', text: 'Please fix the highlighted fields.' })
+      return
+    }
     setPublishing(true)
     setNotice(null)
     try {
-      const p = await publishProfile()
+      const p = await publishProfile(saved)
       setSaved(p)
       setForm(p)
-      setNotice({ type: "success", text: "Profile published." })
-    } catch {
-      setNotice({ type: "error", text: "Could not publish. Please try again." })
+      rememberSalonName(p.name)
+      setNotice({ type: 'success', text: 'Profile published.' })
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not publish. Please try again.',
+      })
     } finally {
       setPublishing(false)
     }
   }
 
-  const isDraft = saved?.status === "draft"
+  function handleLogout() {
+    logout()
+    navigate({ to: '/login', replace: true })
+  }
+
+  const isDraft = saved?.status === 'draft'
 
   let content: React.ReactNode
 
@@ -213,7 +281,9 @@ function SalonProfile() {
     content = (
       <Card className="mt-6 border-t-4 border-t-primary">
         <CardContent className="p-6 space-y-4">
-          <h2 className="text-lg text-primary">We couldn't load your profile</h2>
+          <h2 className="text-lg text-primary">
+            We couldn't load your profile
+          </h2>
           <p className="text-sm text-muted-foreground">
             Something went wrong. Check your connection and try again.
           </p>
@@ -231,7 +301,7 @@ function SalonProfile() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg"
               className="hidden"
               onChange={handlePhoto}
             />
@@ -280,7 +350,7 @@ function SalonProfile() {
               className="bg-white"
               value={form.name}
               aria-invalid={!!errors.name}
-              onChange={(e) => update("name", e.target.value)}
+              onChange={(e) => update('name', e.target.value)}
             />
             <FieldError text={errors.name} />
           </div>
@@ -292,7 +362,7 @@ function SalonProfile() {
               className="bg-white"
               value={form.address}
               aria-invalid={!!errors.address}
-              onChange={(e) => update("address", e.target.value)}
+              onChange={(e) => update('address', e.target.value)}
             />
             <FieldError text={errors.address} />
           </div>
@@ -306,7 +376,7 @@ function SalonProfile() {
                 className="bg-white"
                 value={form.email}
                 aria-invalid={!!errors.email}
-                onChange={(e) => update("email", e.target.value)}
+                onChange={(e) => update('email', e.target.value)}
               />
               <FieldError text={errors.email} />
             </div>
@@ -318,7 +388,7 @@ function SalonProfile() {
                 className="bg-white"
                 value={form.phone}
                 aria-invalid={!!errors.phone}
-                onChange={(e) => update("phone", e.target.value)}
+                onChange={(e) => update('phone', e.target.value)}
               />
               <FieldError text={errors.phone} />
             </div>
@@ -332,7 +402,7 @@ function SalonProfile() {
               className="bg-white"
               value={form.about}
               aria-invalid={!!errors.about}
-              onChange={(e) => update("about", e.target.value)}
+              onChange={(e) => update('about', e.target.value)}
             />
             <div className="flex justify-between">
               <FieldError text={errors.about} />
@@ -354,16 +424,18 @@ function SalonProfile() {
 
               <div className="mt-4">
                 {[
-                  { label: "Mon–Fri", d: form.hours.weekdays },
-                  { label: "Saturday", d: form.hours.saturday },
-                  { label: "Sunday", d: form.hours.sunday },
+                  { label: 'Mon–Fri', d: form.hours.weekdays },
+                  { label: 'Saturday', d: form.hours.saturday },
+                  { label: 'Sunday', d: form.hours.sunday },
                 ].map((row) => (
                   <div
                     key={row.label}
                     className="flex text-sm py-3 border-b border-gold/40 last:border-b-0"
                   >
                     <span className="w-24 font-medium">{row.label}</span>
-                    <span className="text-foreground/80">{formatHours(row.d)}</span>
+                    <span className="text-foreground/80">
+                      {formatHours(row.d)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -384,11 +456,11 @@ function SalonProfile() {
               <h2 className="text-lg text-primary">Profile visibility</h2>
               <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-primary">
                 <span
-                  className={`h-2 w-2 rounded-full ${isDraft ? "bg-primary/40" : "bg-gold"}`}
+                  className={`h-2 w-2 rounded-full ${isDraft ? 'bg-primary/40' : 'bg-gold'}`}
                 />
                 {isDraft
-                  ? "Draft · Changes not published yet"
-                  : "Published · Visible to customers"}
+                  ? 'Draft · Changes not published yet'
+                  : 'Published · Visible to customers'}
               </span>
 
               {isDraft && (
@@ -397,7 +469,7 @@ function SalonProfile() {
                   onClick={handlePublish}
                   disabled={dirty || publishing}
                 >
-                  {publishing ? "Publishing…" : "Publish changes"}
+                  {publishing ? 'Publishing…' : 'Publish changes'}
                 </Button>
               )}
               {isDraft && dirty && (
@@ -410,7 +482,7 @@ function SalonProfile() {
                 type="button"
                 variant="outline"
                 className={`${outlineBtn} mt-4`}
-                onClick={() => window.open("/salon", "_blank")}
+                onClick={() => window.open('/salon', '_blank')}
               >
                 View public profile
               </Button>
@@ -434,8 +506,8 @@ function SalonProfile() {
           SALON / <span className="text-gold">BOOK</span>
         </span>
         <div className="flex-1 text-sm text-white/85">
-          Studio &amp; Strand <span className="mx-3 text-gold">/</span>{" "}
-          Business dashboard
+          {form?.name.trim() || session?.salonName || 'Your salon'}{' '}
+          <span className="mx-3 text-gold">/</span> Business dashboard
         </div>
         <Button
           type="button"
@@ -446,7 +518,9 @@ function SalonProfile() {
         >
           Preview salon
         </Button>
-        <span className="ml-8 text-xs font-medium text-white">Jamie Lee</span>
+        <span className="ml-8 text-xs font-medium text-white">
+          {session?.name || 'Account'}
+        </span>
       </header>
 
       <div className="flex flex-1">
@@ -457,7 +531,7 @@ function SalonProfile() {
           </p>
           <div className="space-y-1">
             {nav.map((n) => (
-              <NavItem key={n} active={n === "Salon profile"}>
+              <NavItem key={n} active={n === 'Salon profile'}>
                 {n}
               </NavItem>
             ))}
@@ -473,8 +547,10 @@ function SalonProfile() {
           </div>
 
           <div className="mt-auto space-y-1 pb-4 border-t border-gold/50 pt-4">
-            <NavItem>Help &amp; support</NavItem>
-            <NavItem>Log out</NavItem>
+            <NavItem onClick={() => navigate({ to: '/help' })}>
+              Help &amp; support
+            </NavItem>
+            <NavItem onClick={handleLogout}>Log out</NavItem>
           </div>
         </aside>
 
@@ -517,19 +593,19 @@ function SalonProfile() {
           <footer className="sticky bottom-0 border-t-2 border-gold bg-white px-8 h-16 flex items-center justify-between gap-4">
             <span
               className={`text-xs ${
-                notice?.type === "error"
-                  ? "text-destructive"
-                  : notice?.type === "success"
-                    ? "text-green-700"
-                    : "text-muted-foreground"
+                notice?.type === 'error'
+                  ? 'text-destructive'
+                  : notice?.type === 'success'
+                    ? 'text-green-700'
+                    : 'text-muted-foreground'
               }`}
               role="status"
             >
               {notice?.text ??
-                "Profile changes are saved as a draft until published."}
+                'Profile changes are saved as a draft until published.'}
             </span>
             <Button onClick={handleSave} disabled={!form || !dirty || saving}>
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? 'Saving…' : 'Save changes'}
             </Button>
           </footer>
         </main>
