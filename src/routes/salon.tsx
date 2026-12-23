@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { getPublishedProfile, type SalonProfile } from "@/lib/profile-api"
+import { getPublishedProfile  } from "@/lib/profile-api"
+import type {SalonProfile} from "@/lib/profile-api";
 
 export const Route = createFileRoute("/salon")({
   component: PublicSalon,

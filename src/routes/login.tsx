@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { useState } from "react"
+import type { FormEvent } from "react"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,6 +15,41 @@ const steps = [
 ]
 
 function LoginPage() {
+  const navigate = useNavigate()
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [error, setError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError("")
+    setSubmitting(true)
+    try {
+      const response = await fetch("/api/v1/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      })
+      const raw = await response.text()
+      let data: any = null
+      try {
+        data = raw ? JSON.parse(raw) : null
+      } catch {
+        data = null
+      }
+      if (!response.ok) {
+        throw new Error(data?.error?.message || "We could not log you in.")
+      }
+      if (data?.token) localStorage.setItem("seve_token", data.token)
+      navigate({ to: "/services" })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "We could not log you in.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
@@ -26,7 +63,7 @@ function LoginPage() {
         <span className="flex items-center gap-3 text-sm text-white/90">
           New to Salon / Book?
           <a
-            href="#"
+            href="/"
             className="rounded-lg border border-white px-4 py-1.5 font-medium text-white hover:bg-white/10"
           >
             Create an account
@@ -67,7 +104,7 @@ function LoginPage() {
         <section className="flex items-center justify-center bg-background p-8">
           <form
             className="w-full max-w-md space-y-5 rounded-xl border-t-4 border-gold bg-card p-8 shadow-sm"
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={handleSubmit}
           >
             <div>
               <h2 className="text-[30px] text-primary">
@@ -86,8 +123,11 @@ function LoginPage() {
               <Input
                 id="email"
                 type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@salon.co.uk"
                 className="h-11 bg-white border-gold/70"
+                required
               />
             </div>
 
@@ -98,7 +138,10 @@ function LoginPage() {
               <Input
                 id="password"
                 type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 className="h-11 bg-white border-gold/70"
+                required
               />
             </div>
 
@@ -111,8 +154,14 @@ function LoginPage() {
               </a>
             </div>
 
-            <Button type="submit" className="w-full h-11">
-              Log in
+            {error && (
+              <p className="text-xs text-destructive" role="alert">
+                {error}
+              </p>
+            )}
+
+            <Button type="submit" disabled={submitting} className="w-full h-11">
+              {submitting ? "Logging in…" : "Log in"}
             </Button>
             <div className="text-center text-xs text-muted-foreground">or</div>
             <Button type="button" variant="outline" className="w-full h-11">

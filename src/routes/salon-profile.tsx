@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -8,9 +8,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import {
   getProfile,
   saveProfile,
-  publishProfile,
-  type SalonProfile as Profile,
+  publishProfile
+  
 } from "@/lib/profile-api"
+import type {SalonProfile as Profile} from "@/lib/profile-api";
 import { HoursDialog } from "@/components/hours-dialog"
 import { SalonPreviewDialog } from "@/components/salon-preview-dialog"
 
@@ -47,21 +48,27 @@ function validate(f: Profile): Errors {
 function NavItem({
   children,
   active,
+  to,
+  onClick,
 }: {
   children: React.ReactNode
   active?: boolean
+  to?: string
+  onClick?: () => void
 }) {
-  return (
-    <button
-      className={`w-full text-left rounded-lg px-3 py-2 text-sm transition-colors border-l-4 ${
-        active
-          ? "bg-secondary text-primary font-semibold border-gold"
-          : "text-white/85 hover:bg-white/10 border-transparent"
-      }`}
-    >
-      {children}
-    </button>
-  )
+  const className = `w-full text-left rounded-lg px-3 py-2 text-sm transition-colors border-l-4 ${
+    active
+      ? "bg-secondary text-primary font-semibold border-gold"
+      : "text-white/85 hover:bg-white/10 border-transparent"
+  }`
+  if (to) {
+    return (
+      <Link to={to} className={className}>
+        {children}
+      </Link>
+    )
+  }
+  return <button type="button" onClick={onClick} className={className}>{children}</button>
 }
 
 function FieldError({ text }: { text?: string }) {
@@ -93,6 +100,27 @@ function SalonProfile() {
     type: "success" | "error"
     text: string
   } | null>(null)
+
+  const [accountName, setAccountName] = useState("")
+  const [bizName, setBizName] = useState("")
+
+  useEffect(() => {
+    async function loadNames() {
+      const token = localStorage.getItem("seve_token")
+      const headers = { Authorization: `Bearer ${token}` }
+      const session = await fetch("/api/v1/session", { headers })
+      if (session.ok) {
+        const data = await session.json()
+        setAccountName(data?.account?.name ?? "")
+      }
+      const business = await fetch("/api/v1/business", { headers })
+      if (business.ok) {
+        const data = await business.json()
+        setBizName(data?.business?.name ?? "")
+      }
+    }
+    loadNames().catch(console.error)
+  }, [])
 
   async function load() {
     setLoading(true)
@@ -434,7 +462,7 @@ function SalonProfile() {
           SALON / <span className="text-gold">BOOK</span>
         </span>
         <div className="flex-1 text-sm text-white/85">
-          Studio &amp; Strand <span className="mx-3 text-gold">/</span>{" "}
+          {bizName} <span className="mx-3 text-gold">/</span>{" "}
           Business dashboard
         </div>
         <Button
@@ -446,7 +474,7 @@ function SalonProfile() {
         >
           Preview salon
         </Button>
-        <span className="ml-8 text-xs font-medium text-white">Jamie Lee</span>
+        <span className="ml-8 text-xs font-medium text-white">{accountName}</span>
       </header>
 
       <div className="flex flex-1">
@@ -457,7 +485,11 @@ function SalonProfile() {
           </p>
           <div className="space-y-1">
             {nav.map((n) => (
-              <NavItem key={n} active={n === "Salon profile"}>
+              <NavItem
+                key={n}
+                active={n === "Salon profile"}
+                to={n === "Services" ? "/services" : undefined}
+              >
                 {n}
               </NavItem>
             ))}
@@ -474,7 +506,14 @@ function SalonProfile() {
 
           <div className="mt-auto space-y-1 pb-4 border-t border-gold/50 pt-4">
             <NavItem>Help &amp; support</NavItem>
-            <NavItem>Log out</NavItem>
+            <NavItem
+              onClick={() => {
+                localStorage.removeItem("seve_token")
+                window.location.assign("/login")
+              }}
+            >
+              Log out
+            </NavItem>
           </div>
         </aside>
 
